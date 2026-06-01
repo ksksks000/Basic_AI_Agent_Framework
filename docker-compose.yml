@@ -1,0 +1,15 @@
+services:
+  ai-agent-framework:
+    build: .
+    container_name: ai-agent-framework
+    ports:
+      - "7860:7860"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./plugins:/app/plugins
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1
