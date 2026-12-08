@@ -4,6 +4,8 @@ __pycache__/
 .pytest_cache/
 data/chroma_db/
 data/conversations/
+data/long_term_memory/
+data/summary_cache/
 logs/
 *.egg-info/
 dist/
@@ -11,3 +13,4 @@ build/
 .venv/
 venv/
 *.jsonl
+外部文件/
