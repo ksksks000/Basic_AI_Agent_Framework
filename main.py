@@ -4,12 +4,27 @@ import time
 import argparse
 from pathlib import Path
 from core.config import Config
+from core.scheduler import Scheduler
+from core.event_bus import EventBus
+from core.lifecycle import LifecycleManager, LifecycleState
 from agents.manager import AgentManager
+from agents.planner import Planner
+from agents.memory import AgentMemory
+from agents.tools import AgentToolManager
 from tools.registry import global_registry
 import tools.builtins
 from plugins import load_plugins, list_plugins
 from memory.conversation_store import ConversationStore
 from memory.rag import RAGModule
+from memory.short_term import ShortTermMemory
+from memory.long_term import LongTermMemory
+from memory.vector_store import VectorStore
+from memory.summarizer import Summarizer
+from pipeline import Pipeline
+from protocols import MCPServer, MCPClient
+from observability import Tracer, MetricsCollector, Visualizer
+from skills import SkillManager, load_builtin_skills, load_external_skills
+from config import load_config
 from utils.logger import get_trace_logger
 
 BANNER = r"""
@@ -20,15 +35,19 @@ BANNER = r"""
 |  Features:                                       |
 |    - Multi-Agent (Manager/Researcher/Writer)      |
 |    - RAG Knowledge Base                           |
-|    - Plugin System                                |
-|    - Production Logging                           |
+|    - Plugin / Skill System                        |
+|    - Production Logging & Observability            |
 |    - Stream Output with Speed Control             |
 |    - Docker Deployment                            |
+|    - Event Bus / Scheduler / Lifecycle            |
+|    - Pipeline / Protocols (MCP, WebSocket)        |
 |                                                  |
 |  Commands:                                       |
 |    /clear /info /tools /trace /board              |
 |    /rag /import PATH /sessions /load ID           |
 |    /plugins       List & reload plugins           |
+|    /skills        List available skills           |
+|    /metrics       Show system metrics             |
 |    /stream        Toggle stream output            |
 |    /speed N       Set stream speed (0-100ms)      |
 |    /quit          Exit program                    |
@@ -118,6 +137,27 @@ def handle_command(cmd: str, manager: AgentManager, state: dict) -> bool:
             loaded = load_plugins()
             print(f"Reloaded plugins: {loaded}")
             print(f"Tools now: {global_registry.tool_names}")
+    elif command == "/skills":
+        skill_mgr = SkillManager()
+        builtin = load_builtin_skills()
+        external = load_external_skills()
+        all_skills = skill_mgr.list_skills()
+        if all_skills:
+            print(f"Available skills ({len(all_skills)}):")
+            for s in all_skills:
+                src = "builtin" if s in [sk["name"] for sk in builtin] else "external"
+                print(f"  [{src}] {s}")
+        else:
+            print("No skills registered.")
+    elif command == "/metrics":
+        collector = MetricsCollector()
+        report = collector.export()
+        if report:
+            print("System Metrics:")
+            for name, data in report.items():
+                print(f"  {name}: {data}")
+        else:
+            print("No metrics collected yet.")
     elif command == "/sessions":
         if not manager.conversation_store:
             print("Conversation store not available")
